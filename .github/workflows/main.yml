@@ -228,4 +228,27 @@ jobs:
                 return true;
               }
               if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
-                  || k == KeyEvent.KEYCODE_NUMPAD_ENTER)
+                  || k == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                if (down && e.getRepeatCount() == 0) click();
+                return true;
+              }
+              return super.dispatchKeyEvent(e);
+            }
+
+            @Override public void onBackPressed() {
+              if (customView != null) hideCustom();
+              else if (web.canGoBack()) web.goBack();
+              else super.onBackPressed();
+            }
+
+            @Override protected void onPause() { super.onPause(); web.onPause(); }
+            @Override protected void onResume() { super.onResume(); web.onResume(); }
+            @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+          }
+          EOF
+      - name: Ndërto APK
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WebTV-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
