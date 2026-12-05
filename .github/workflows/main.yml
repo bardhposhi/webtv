@@ -106,7 +106,7 @@ jobs:
           import android.widget.FrameLayout;
 
           public class MainActivity extends Activity {
-            static final String URL = "https://turkish123.com/home/";
+            static final String URL = "https://ahs.turkish123.com/home/";
             static final String HOST = "turkish123.com/home/";
             WebView web;
             FrameLayout root;
