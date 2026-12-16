@@ -149,15 +149,55 @@ jobs:
               s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
               s.setUserAgentString(s.getUserAgentString().replace("; wv", ""));
 
-              web.setWebViewClient(new WebViewClient() {
-                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                  if (!r.isForMainFrame()) return false;
-                  return blocked(r.getUrl().toString());
-                }
-                @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
-                  return blocked(url);
-                }
-              });
+                  web.setWebViewClient(new WebViewClient() {
+      @Override
+      public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+        if (!r.isForMainFrame()) return false;
+        return blocked(r.getUrl().toString());
+      }
+
+      @Override
+      public boolean shouldOverrideUrlLoading(WebView v, String url) {
+        return blocked(url);
+      }
+    });
+```[span_0](start_span)[span_0](end_span)[span_1](start_span)[span_1](end_span)
+
+### 2. Çfarë bën me **kodin e parë**
+Seleksiono me gisht/maus **vetëm** atë bllok të shkurtër (`web.setWebViewClient(...)` deri te `});` e tij) dhe zëvendësoje me **kodin e parë** më poshtë:
+
+```java
+    web.setWebViewClient(new WebViewClient() {
+      @Override
+      public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+        if (!r.isForMainFrame()) return false;
+        return blocked(r.getUrl().toString());
+      }
+
+      @Override
+      public boolean shouldOverrideUrlLoading(WebView v, String url) {
+        return blocked(url);
+      }
+
+      @Override
+      public void onPageFinished(WebView v, String url) {
+        super.onPageFinished(v, url);
+        String tvScript = "(function(){"
+            + "if(window.__tvOk)return;window.__tvOk=true;"
+            + "var s=document.createElement('style');"
+            + "s.textContent='.__tv_box{outline:3px solid #fff!important;outline-offset:3px!important;transform:scale(1.06)!important;transition:transform 120ms ease!important;position:relative;z-index:999999!important;}';"
+            + "(document.head||document.documentElement).appendChild(s);"
+            + "var cur=null;"
+            + "function els(){return Array.from(document.querySelectorAll('a,button,[role=\"button\"],[onclick]')).filter(function(e){var r=e.getBoundingClientRect();return r.width>20&&r.height>20&&getComputedStyle(e).display!=='none';});}"
+            + "function pick(e){if(cur)cur.classList.remove('__tv_box');cur=e;if(cur){cur.classList.add('__tv_box');cur.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});}}"
+            + "window.__tvGo=function(step){var l=els();if(!l.length)return false;var i=cur?l.indexOf(cur):-1;pick(l[(i+step+l.length)%l.length]);return true;};"
+            + "window.__tvHit=function(){var l=els();if(!cur&&l.length)pick(l[0]);if(cur){cur.click();return true;}return false;};"
+            + "setTimeout(function(){var l=els();if(l.length)pick(l[0]);},500);"
+            + "})();";
+        v.evaluateJavascript(tvScript, null);
+      }
+    });
+
 
               web.setWebChromeClient(new WebChromeClient() {
                 @Override public void onShowCustomView(View v, CustomViewCallback cb) {
@@ -187,13 +227,7 @@ jobs:
               customView = null;
               if (customCb != null) customCb.onCustomViewHidden();
               web.setVisibility(View.VISIBLE);
-              cursor.setVisibility(View.VISIBLE);
-            }
-
-            void moveCursor() {
-              cursor.setX(cx - 18);
-              cursor.setY(cy - 18);
-            }
+              cursor.setVisibilit
 
             void click() {
               long t = SystemClock.uptimeMillis();
