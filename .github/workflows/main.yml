@@ -233,11 +233,51 @@ jobs:
               int k = e.getKeyCode();
               boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
                   
-if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
-        || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+    boolean handledDir = false;
+    int step = 0;
+    switch (k) {
+      case KeyEvent.KEYCODE_DPAD_RIGHT:
+      case KeyEvent.KEYCODE_DPAD_DOWN:
+        step = 1;
+        handledDir = true;
+        break;
+      case KeyEvent.KEYCODE_DPAD_LEFT:
+      case KeyEvent.KEYCODE_DPAD_UP:
+        step = -1;
+        handledDir = true;
+        break;
+      default:
+        break;
+    }
+
+    if (handledDir) {
       if (down) {
-        final int step = (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_DOWN) ? 1 : -1;
+        final int moveStep = step;
         final int dirKey = k;
+        web.evaluateJavascript(
+            "(function(){return window.__tvGo?window.__tvGo(" + moveStep + "):false;})()",
+            val -> {
+              if (!"true".equals(val)) {
+                runOnUiThread(() -> {
+                  int w = root.getWidth(), h = root.getHeight();
+                  int s = 25;
+                  if (dirKey == KeyEvent.KEYCODE_DPAD_UP) {
+                    if (cy - s < 0) web.scrollBy(0, -s * 2); else cy -= s;
+                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (cy + s > h) web.scrollBy(0, s * 2); else cy += s;
+                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    cx = Math.max(0, cx - s);
+                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    cx = Math.min(w, cx + s);
+                  }
+                  moveCursor();
+                });
+              }
+            });
+      }
+      return true;
+    }
+
         web.evaluateJavascript(
             "(function(){return window.__tvGo?window.__tvGo(" + step + "):false;})()",
             val -> {
