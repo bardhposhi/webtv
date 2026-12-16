@@ -1,8 +1,10 @@
 name: Build APK
+
 on:
   workflow_dispatch:
   push:
     branches: [main]
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,15 +30,18 @@ jobs:
           rootProject.name = 'WebTV'
           include ':app'
           EOF
+
           cat > build.gradle <<'EOF'
           plugins {
             id 'com.android.application' version '8.2.2' apply false
           }
           EOF
+
           cat > app/build.gradle <<'EOF'
           plugins {
             id 'com.android.application'
           }
+
           android {
             namespace 'com.example.webtv'
             compileSdk 34
@@ -53,6 +58,7 @@ jobs:
             }
           }
           EOF
+
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
@@ -78,14 +84,16 @@ jobs:
             </application>
           </manifest>
           EOF
+
           cat > app/src/main/res/drawable/banner.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
             android:width="320dp" android:height="180dp"
             android:viewportWidth="320" android:viewportHeight="180">
-            <path android:fillColor="#B71C1C" android:pathData="M0,0h320v180h-320z"/>
-            <path android:fillColor="#FFFFFF" android:pathData="M135,60L135,120L195,90Z"/>
+            <path android:fillColor="#071C1C" android:pathData="M0,0h320v180h-320z"/>
+            <path android:fillColor="#FFFFFF" android:pathData="M135,60L135,120L195,90z"/>
           </vector>
           EOF
+
           cat > app/src/main/java/com/example/webtv/MainActivity.java <<'EOF'
           package com.example.webtv;
 
@@ -125,7 +133,8 @@ jobs:
               }
             }
 
-            @Override protected void onCreate(Bundle b) {
+            @Override
+            protected void onCreate(Bundle b) {
               super.onCreate(b);
               getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
               root = new FrameLayout(this);
@@ -135,7 +144,7 @@ jobs:
               GradientDrawable g = new GradientDrawable();
               g.setShape(GradientDrawable.OVAL);
               g.setColor(0xCCFFFFFF);
-              g.setStroke(4, 0xFFB71C1C);
+              g.setStroke(4, 0xFF071C1C);
               cursor.setBackground(g);
               root.addView(cursor, new FrameLayout.LayoutParams(36, 36));
               setContentView(root);
@@ -152,20 +161,44 @@ jobs:
               s.setUserAgentString(s.getUserAgentString().replace("; wv", ""));
 
               web.setWebViewClient(new WebViewClient() {
-                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                   if (!r.isForMainFrame()) return false;
                   return blocked(r.getUrl().toString());
                 }
-                @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, String url) {
                   return blocked(url);
+                }
+
+                @Override
+                public void onPageFinished(WebView v, String url) {
+                  super.onPageFinished(v, url);
+                  String tvScript = "(function(){"
+                      + "if(window.__tvOk)return;window.__tvOk=true;"
+                      + "var st=document.createElement('style');"
+                      + "st.textContent='.__tv_box{outline:3px solid #fff!important;outline-offset:3px!important;transform:scale(1.06)!important;transition:transform 120ms ease!important;position:relative;z-index:999999!important;}';"
+                      + "(document.head||document.documentElement).appendChild(st);"
+                      + "var cur=null;"
+                      + "function els(){return Array.from(document.querySelectorAll('a,button,[role=\"button\"],[onclick]')).filter(function(e){var r=e.getBoundingClientRect();return r.width>20&&r.height>20&&getComputedStyle(e).display!=='none';});}"
+                      + "function pick(e){if(cur)cur.classList.remove('__tv_box');cur=e;if(cur){cur.classList.add('__tv_box');cur.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});}}"
+                      + "window.__tvGo=function(step){var l=els();if(!l.length)return false;var i=cur?l.indexOf(cur):-1;pick(l[(i+step+l.length)%l.length]);return true;};"
+                      + "window.__tvHit=function(){var l=els();if(!cur&&l.length)pick(l[0]);if(cur){cur.click();return true;}return false;};"
+                      + "setTimeout(function(){var l=els();if(l.length)pick(l[0]);},500);"
+                      + "})();";
+                  v.evaluateJavascript(tvScript, null);
                 }
               });
 
               web.setWebChromeClient(new WebChromeClient() {
-                @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean gesture, Message msg) {
+                @Override
+                public boolean onCreateWindow(WebView v, boolean dialog, boolean gesture, Message msg) {
                   return false;
                 }
-                @Override public void onShowCustomView(View v, CustomViewCallback cb) {
+
+                @Override
+                public void onShowCustomView(View v, CustomViewCallback cb) {
                   if (customView != null) { cb.onCustomViewHidden(); return; }
                   customView = v;
                   customCb = cb;
@@ -173,7 +206,9 @@ jobs:
                   web.setVisibility(View.GONE);
                   cursor.setVisibility(View.GONE);
                 }
-                @Override public void onHideCustomView() {
+
+                @Override
+                public void onHideCustomView() {
                   hideCustom();
                 }
               });
@@ -228,99 +263,57 @@ jobs:
               }, 80);
             }
 
-            @Override public boolean dispatchKeyEvent(KeyEvent e) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent e) {
               if (customView != null) return super.dispatchKeyEvent(e);
-              int k = e.getKeyCode();
+              final int k = e.getKeyCode();
               boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
-                  
-    boolean handledDir = false;
-    int step = 0;
-    switch (k) {
-      case KeyEvent.KEYCODE_DPAD_RIGHT:
-      case KeyEvent.KEYCODE_DPAD_DOWN:
-        step = 1;
-        handledDir = true;
-        break;
-      case KeyEvent.KEYCODE_DPAD_LEFT:
-      case KeyEvent.KEYCODE_DPAD_UP:
-        step = -1;
-        handledDir = true;
-        break;
-      default:
-        break;
-    }
+              int w = root.getWidth(), h = root.getHeight();
+              int step = 25;
 
-    if (handledDir) {
-      if (down) {
-        final int moveStep = step;
-        final int dirKey = k;
-        web.evaluateJavascript(
-            "(function(){return window.__tvGo?window.__tvGo(" + moveStep + "):false;})()",
-            val -> {
-              if (!"true".equals(val)) {
-                runOnUiThread(() -> {
-                  int w = root.getWidth(), h = root.getHeight();
-                  int s = 25;
-                  if (dirKey == KeyEvent.KEYCODE_DPAD_UP) {
-                    if (cy - s < 0) web.scrollBy(0, -s * 2); else cy -= s;
-                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    if (cy + s > h) web.scrollBy(0, s * 2); else cy += s;
-                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    cx = Math.max(0, cx - s);
-                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    cx = Math.min(w, cx + s);
-                  }
-                  moveCursor();
-                });
+              if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
+                  || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (down) {
+                  int dirStep = (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_DOWN) ? 1 : -1;
+                  web.evaluateJavascript(
+                      "(function(){return window.__tvGo?window.__tvGo(" + dirStep + "):false;})()",
+                      val -> {
+                        if (!"true".equals(val)) {
+                          runOnUiThread(() -> {
+                            if (k == KeyEvent.KEYCODE_DPAD_UP) {
+                              if (cy - step < 0) web.scrollBy(0, -step * 2); else cy -= step;
+                            } else if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                              if (cy + step > h) web.scrollBy(0, step * 2); else cy += step;
+                            } else if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
+                              cx = Math.max(0, cx - step);
+                            } else if (k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                              cx = Math.min(w, cx + step);
+                            }
+                            moveCursor();
+                          });
+                        }
+                      });
+                }
+                return true;
               }
-            });
-      }
-      return true;
-    }
 
-        web.evaluateJavascript(
-            "(function(){return window.__tvGo?window.__tvGo(" + step + "):false;})()",
-            val -> {
-              if (!"true".equals(val)) {
-                runOnUiThread(() -> {
-                  int w = root.getWidth(), h = root.getHeight();
-                  int s = 25;
-                  if (dirKey == KeyEvent.KEYCODE_DPAD_UP) {
-                    if (cy - s < 0) web.scrollBy(0, -s * 2); else cy -= s;
-                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    if (cy + s > h) web.scrollBy(0, s * 2); else cy += s;
-                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    cx = Math.max(0, cx - s);
-                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    cx = Math.min(w, cx + s);
-                  }
-                  moveCursor();
-                });
+              if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
+                  || k == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                if (down && e.getRepeatCount() == 0) {
+                  web.evaluateJavascript(
+                      "(function(){return window.__tvHit?window.__tvHit():false;})()",
+                      val -> {
+                        if (!"true".equals(val)) runOnUiThread(this::click);
+                      });
+                }
+                return true;
               }
-            });
-      }
-      return true;
-    }
 
-    if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
-        || k == KeyEvent.KEYCODE_NUMPAD_ENTER) {
-      if (down && e.getRepeatCount() == 0) {
-        web.evaluateJavascript(
-            "(function(){return window.__tvHit?window.__tvHit():false;})()",
-            val -> {
-              if (!"true".equals(val)) {
-                runOnUiThread(this::click);
-              }
-            });
-      }
-      return true;
-    }
-    
-              }
               return super.dispatchKeyEvent(e);
             }
 
-            @Override public void onBackPressed() {
+            @Override
+            public void onBackPressed() {
               if (customView != null) hideCustom();
               else if (web.canGoBack()) web.goBack();
               else super.onBackPressed();
