@@ -232,28 +232,50 @@ jobs:
               if (customView != null) return super.dispatchKeyEvent(e);
               int k = e.getKeyCode();
               boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
-              if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
-                  || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                if (down) {
+                  if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
+        || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+      if (down) {
+        final int step = (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_DOWN) ? 1 : -1;
+        final int dirKey = k;
+        web.evaluateJavascript(
+            "(function(){return window.__tvGo?window.__tvGo(" + step + "):false;})()",
+            val -> {
+              if (!"true".equals(val)) {
+                runOnUiThread(() -> {
                   int w = root.getWidth(), h = root.getHeight();
-                  int step = 25 + Math.min(e.getRepeatCount(), 15) * 5;
-                  if (k == KeyEvent.KEYCODE_DPAD_UP) {
-                    if (cy - step < 0) { web.scrollBy(0, -step * 2); cy = 0; } else cy -= step;
-                  } else if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    if (cy + step > h) { web.scrollBy(0, step * 2); cy = h; } else cy += step;
-                  } else if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    cx = Math.max(0, cx - step);
-                  } else {
-                    cx = Math.min(w, cx + step);
+                  int s = 25;
+                  if (dirKey == KeyEvent.KEYCODE_DPAD_UP) {
+                    if (cy - s < 0) web.scrollBy(0, -s * 2); else cy -= s;
+                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (cy + s > h) web.scrollBy(0, s * 2); else cy += s;
+                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    cx = Math.max(0, cx - s);
+                  } else if (dirKey == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    cx = Math.min(w, cx + s);
                   }
                   moveCursor();
-                }
-                return true;
+                });
               }
-              if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
-                  || k == KeyEvent.KEYCODE_NUMPAD_ENTER) {
-                if (down && e.getRepeatCount() == 0) click();
-                return true;
+            });
+      }
+      return true;
+    }
+
+    if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
+        || k == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+      if (down && e.getRepeatCount() == 0) {
+        web.evaluateJavascript(
+            "(function(){return window.__tvHit?window.__tvHit():false;})()",
+            val -> {
+              if (!"true".equals(val)) {
+                runOnUiThread(this::click);
+              }
+            });
+      }
+      return true;
+    }
+
+    
               }
               return super.dispatchKeyEvent(e);
             }
